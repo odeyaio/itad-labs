@@ -1,27 +1,31 @@
 # dbt и DuckDB
 
-dbt - CLI-инструмент проекта, а не постоянно работающий Docker-сервис. Он использует DuckDB только во время
-выполнения SQL и сохраняет результат моделей как внешние Parquet-файлы в SeaweedFS:
+DuckDB выполняет SQL. dbt задаёт порядок сборки и проверок. Временные модели
+`normalized_requests` и `checked_requests` существуют только во время запуска;
+staging, карантин, витрина и показатели записываются как Parquet в SeaweedFS.
 
-```text
-raw в SeaweedFS → DuckDB + dbt → staging в SeaweedFS → DuckDB + dbt → mart в SeaweedFS.
-```
+Для одинаковой логической даты оба DAG используют один раздел:
 
-В ЛР № 2 dbt не запускает модели и не создаёт staging или mart. Начиная со следующих работ, внешний формат и место
-материализации задаются общими настройками dbt-проекта:
+- исходный CSV: `s3://raw/nyc311_manhattan/ingested_on=<дата>/nyc311_manhattan_2025-01.csv`;
+- подготовка и карантин: `s3://staging/nyc311_manhattan/source_ingested_on=<дата>/*.parquet`;
+- витрина и показатели: `s3://mart/nyc311_manhattan/source_ingested_on=<дата>/*.parquet`.
 
-- `models/staging/*` → `s3://staging/<model>.parquet`.
-- `models/marts/*` → `s3://mart/<model>.parquet`.
+Модель `staging` сохраняет обращения без критических нарушений. Две проверки
+полноты проставляют флаги, но не удаляют строки. Модель `quarantine` сохраняет
+исходные значения, коды и причины нарушений. В витрине и показателях
+`NULL` означает неизвестную длительность, а ноль является измеренным значением.
 
-SeaweedFS в режиме `weed mini` создаёт бакеты `raw`, `staging` и `mart` при старте инфраструктуры. dbt записывает объекты
-в существующий бакет, но не создаёт его сам.
-
-Когда начнётся работа с dbt, скопируйте `profiles.yml.example` в `profiles.yml` и выполните:
+Перед ручным запуском скопируйте `profiles.yml.example` в `profiles.yml`.
+Стенд должен работать, а исходный CSV должен быть загружен. Сборка и граф:
 
 ```bash
-uv run --env-file .env dbt debug --project-dir dbt --profiles-dir dbt
-uv run --env-file .env dbt build --project-dir dbt --profiles-dir dbt
+vars='{"source_ingested_on":"2026-10-14","period_start":"2025-01-01","period_end":"2025-02-01"}'
+uv run --env-file .env dbt build --project-dir dbt --profiles-dir dbt --vars "$vars"
+uv run --env-file .env dbt docs generate --project-dir dbt --profiles-dir dbt --vars "$vars"
+uv run --env-file .env dbt docs serve --project-dir dbt --profiles-dir dbt --port 8081
 ```
 
-На хосте SeaweedFS доступен как `localhost:8333`. В будущих DAG'ах dbt будет запускаться внутри контейнера Airflow,
-поэтому Compose передаёт ему `S3_ENDPOINT=seaweedfs:8333` и монтирует каталог `dbt/`.
+В dbt Docs откройте граф происхождения кнопкой в правом нижнем углу.
+Полный граф показывает связи моделей, исходного CSV и тестов. При профиле
+`:memory:` отдельный вызов генерации документации не видит сохранённый каталог
+DuckDB из предыдущего запуска; связи берутся из манифеста проекта.

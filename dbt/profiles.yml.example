@@ -14,3 +14,6 @@ itad_labs:
         s3_use_ssl: false
         s3_access_key_id: "{{ env_var('S3_ACCESS_KEY') }}"
         s3_secret_access_key: "{{ env_var('S3_SECRET_KEY') }}"
+    local:
+      type: duckdb
+      path: ":memory:"

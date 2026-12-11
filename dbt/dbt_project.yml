@@ -25,3 +25,8 @@ models:
       +tags: ["mart"]
       +materialized: external
       +format: parquet
+
+vars:
+  source_ingested_on: "2026-10-14"
+  period_start: "2025-01-01"
+  period_end: "2025-02-01"
