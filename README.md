@@ -35,9 +35,10 @@ SeaweedFS работает в одном контейнере в режиме `w
 uv run ruff check .
 
 docker compose up --build -d
-uv run --env-file .env dbt debug --project-dir dbt --profiles-dir dbt
+# После успешного запуска ingest_raw с датой 2026-10-14 (см. ЛР № 8):
+uv run --env-file .env python scripts/read_raw.py --path \
+  "s3://raw/nyc311_manhattan/ingested_on=2026-10-14/nyc311_manhattan_2025-01.csv"
 uv run --env-file .env dbt build --project-dir dbt --profiles-dir dbt
-uv run --env-file .env python scripts/read_raw.py --path "s3://raw/green_tripdata/ingested_on=2026-01-01/green_tripdata_2025-01.parquet"
 docker compose down
 ```
 
@@ -112,7 +113,25 @@ docker compose -p itad-lab08 exec airflow-scheduler airflow dags trigger \
   --run-id lab08_build --exec-date 2026-10-14T00:00:00Z build_nyc311_dbt
 ```
 
-На повторной проверке очистите задачи этих запусков, не меняя логическую дату.
+После первого успешного прогона пересоберите эталонную витрину и сохраните сверку:
+
+```bash
+uv run python scripts/build_local_mart.py
+uv run --env-file .env python scripts/verify_lab08.py > /tmp/itad08-first.json
+```
+
+Очистите задачи обоих запусков, не меняя логическую дату. Убедитесь, что оба
+DAG снова завершились, и сравните результаты:
+
+```bash
+uv run --env-file .env python scripts/verify_lab08.py > /tmp/itad08-second.json
+diff -u /tmp/itad08-first.json /tmp/itad08-second.json
+```
+
+Сверка читает объекты из S3, сравнивает витрину с локальной пересборкой, а
+четыре набора показателей с SQL из ноутбука. Пустой diff означает, что число
+строк и SHA-256 файлов совпали в обоих прогонах.
+
 В режиме закреплённого снимка загрузка сверяет SHA-256 с `manifest.json`,
 не перезаписывает существующий исходник и отклоняет несовпадающий снимок.
 Без настройки `ITAD_USE_PINNED_SNAPSHOT=1` загрузка работает через NYC Open Data;
