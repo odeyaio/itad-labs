@@ -1,17 +1,11 @@
-# dbt-модели
+# dbt-модели NYC 311
 
-Модели этого проекта материализуются во внешние Parquet-файлы SeaweedFS.
+`normalized_requests` читает [источник CSV](staging/sources.yml) и приводит поля
+к нужным типам. `checked_requests` отмечает нарушения правил качества. Обе
+модели являются представлениями в DuckDB на время сборки.
 
-- Файл из `models/staging/` с тегом `staging` записывается как `s3://staging/<model>.parquet`.
-- Файл из `models/marts/` с тегом `mart` записывается как `s3://mart/<model>.parquet`.
-- Источники raw объявляются в YAML с `external_location`, указывающим на объект или шаблон объектов SeaweedFS.
-
-Пример staging-модели:
-
-```sql
-select *
-from {{ source('raw', 'source_file') }}
-```
-
-Путь и формат задаются общими настройками [dbt_project.yml](../dbt_project.yml) и макросом
-[`external_location`](../macros/external_location.sql). Не добавляйте в модель materialization `table`.
+`staging` и `quarantine` разделяют исходные строки. `service_requests`
+собирает витрину, на которой основаны общий итог, группировки по агентствам
+и по типам проблем, а также набор известных длительностей. Эти семь моделей
+материализуются в Parquet по [настройкам проекта](../dbt_project.yml) и
+[макросу путей](../macros/external_location.sql).

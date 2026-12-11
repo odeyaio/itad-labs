@@ -90,3 +90,30 @@ uv run --env-file .env python scripts/read_raw.py --path \
 Parquet сохраняется в SeaweedFS в слое mart, ноутбук проверяет результат после чтения из S3
 
 [Описание модели](docs/mart.md) содержит гранулярность, меры, происхождение полей и ограничения
+
+## Лабораторная работа № 8
+
+dbt повторяет подготовку, карантин, витрину и расчёт метрик из ЛР № 3–7.
+DAG `build_nyc311_dbt` ожидает успешного завершения `ingest_raw` с той же
+логической датой и запускает `dbt build`. См. [итоговый отчёт](docs/final_report.md)
+и [команды dbt](dbt/README.md).
+
+Для воспроизведения предыдущих работ на неизменяемом снимке создайте локальный
+`.env` по примеру, добавьте `ITAD_USE_PINNED_SNAPSHOT=1` и поднимите чистый
+стенд с отдельным именем Compose-проекта. Пример команд, если порты свободны:
+
+```bash
+docker compose -p itad-lab08 up --build -d
+docker compose -p itad-lab08 exec airflow-scheduler airflow dags unpause ingest_raw
+docker compose -p itad-lab08 exec airflow-scheduler airflow dags unpause build_nyc311_dbt
+docker compose -p itad-lab08 exec airflow-scheduler airflow dags trigger \
+  --run-id lab08_ingest --exec-date 2026-10-14T00:00:00Z ingest_raw
+docker compose -p itad-lab08 exec airflow-scheduler airflow dags trigger \
+  --run-id lab08_build --exec-date 2026-10-14T00:00:00Z build_nyc311_dbt
+```
+
+На повторной проверке очистите задачи этих запусков, не меняя логическую дату.
+В режиме закреплённого снимка загрузка сверяет SHA-256 с `manifest.json`,
+не перезаписывает существующий исходник и отклоняет несовпадающий снимок.
+Без настройки `ITAD_USE_PINNED_SNAPSHOT=1` загрузка работает через NYC Open Data;
+ответ API в другой день не обязан совпадать с историческим снимком.

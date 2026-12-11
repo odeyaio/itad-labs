@@ -1,0 +1,13 @@
+version: 2
+
+sources:
+  - name: nyc311_raw
+    description: Неизменяемый снимок обращений NYC 311 из загрузки Airflow.
+    tables:
+      - name: service_requests_csv
+        meta:
+          external_location: >-
+            read_csv('{{ var("raw_path",
+            "s3://raw/nyc311_manhattan/ingested_on=" ~ var("source_ingested_on") ~
+            "/nyc311_manhattan_2025-01.csv") }}', header=true, all_varchar=true,
+            hive_partitioning=false)
