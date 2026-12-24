@@ -1,5 +1,10 @@
 import gzip
+import hashlib
+import io
+import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
 
 import requests
@@ -67,6 +72,44 @@ class LoadRawTest(unittest.TestCase):
         response.raw.read.side_effect = requests.ConnectionError("connection closed")
         with self.assertRaises(requests.ConnectionError):
             load_to_raw(**self.kwargs)
+        self.hook.load_bytes.assert_not_called()
+
+    def make_snapshot(self, payload=b"key,value\n1,2\n"):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        source = Path(folder.name) / "data.csv"
+        source.write_bytes(payload)
+        manifest = {"filename": source.name, "sha256": hashlib.sha256(payload).hexdigest()}
+        source.with_name("manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        return source
+
+    def test_pinned_snapshot_uploads_verified_bytes_without_http(self):
+        source = self.make_snapshot()
+        load_to_raw(snapshot_path=str(source), **self.kwargs)
+        self.http.assert_not_called()
+        self.hook.load_bytes.assert_called_once_with(
+            bytes_data=source.read_bytes(),
+            key="nyc311/ingested_on=2025-01-01/data.csv",
+            bucket_name="raw",
+            replace=False,
+        )
+
+    def test_pinned_snapshot_rejects_modified_file(self):
+        source = self.make_snapshot()
+        source.write_text("changed", encoding="utf-8")
+        with self.assertRaisesRegex(AirflowException, "manifest.json"):
+            load_to_raw(snapshot_path=str(source), **self.kwargs)
+        self.hook.load_bytes.assert_not_called()
+
+    def test_pinned_snapshot_compares_existing_object_without_overwriting(self):
+        source = self.make_snapshot()
+        self.hook.check_for_key.return_value = True
+        self.hook.get_key.return_value.get.return_value = {"Body": io.BytesIO(source.read_bytes())}
+        load_to_raw(snapshot_path=str(source), **self.kwargs)
+        self.hook.get_key.return_value.get.return_value = {"Body": io.BytesIO(b"other snapshot")}
+        with self.assertRaisesRegex(AirflowException, "другой снимок"):
+            load_to_raw(snapshot_path=str(source), **self.kwargs)
+        self.http.assert_not_called()
         self.hook.load_bytes.assert_not_called()
 
 

@@ -1,0 +1,8 @@
+SELECT
+    sum(request_count) AS requests_count,
+    count(resolution_hours) AS closed_count,
+    count(*) FILTER (WHERE closed_date IS NULL) AS unclosed_count,
+    median(resolution_hours) AS median_resolution_hours,
+    100.0 * count(*) FILTER (WHERE closed_date IS NULL)
+        / nullif(sum(request_count), 0) AS unclosed_share_pct
+FROM {{ ref('service_requests') }}

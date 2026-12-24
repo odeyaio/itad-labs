@@ -6,7 +6,7 @@ WORKDIR /opt/airflow/project
 COPY --chown=airflow:root pyproject.toml uv.lock ./
 ENV UV_PROJECT_ENVIRONMENT=/home/airflow/.local
 RUN uv export --locked --no-dev --no-emit-project \
-    --prune dbt-duckdb --prune duckdb --output-file .airflow-requirements.txt \
+    --output-file .airflow-requirements.txt \
     && uv pip sync --require-hashes .airflow-requirements.txt \
     && rm .airflow-requirements.txt
 

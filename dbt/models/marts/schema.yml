@@ -1,0 +1,19 @@
+version: 2
+
+models:
+  - name: service_requests
+    description: Одна строка на допустимое обращение NYC 311.
+    columns:
+      - name: unique_key
+        description: Уникальный идентификатор обращения.
+        data_tests:
+          - not_null
+          - unique
+  - name: overall_metrics
+    description: Число обращений, медиана и доля без даты закрытия за период.
+  - name: agency_metrics
+    description: Метрики по агентствам и оконная доля обращений за период.
+  - name: agency_complaint_metrics
+    description: Метрики по каждому наблюдаемому сочетанию агентства и типа проблемы.
+  - name: resolution_distribution
+    description: Известные длительности, включая нулевые, для построения распределения.

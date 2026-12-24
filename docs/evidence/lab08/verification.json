@@ -1,0 +1,58 @@
+{
+  "airflow": "2.10.5, SQLite, SequentialExecutor",
+  "storage": "Moto S3-compatible test server",
+  "dbt": "1.12.5",
+  "duckdb": "1.1.3",
+  "runs": {
+    "first": {
+      "ingest_raw": {
+        "dag_run_id": "lab08_pinned_20261014",
+        "logical_date": "2026-10-14T00:00:00+00:00",
+        "state": "success",
+        "end_date": "2026-12-11T06:24:05.396911+00:00"
+      },
+      "build_nyc311_dbt": {
+        "dag_run_id": "lab08_pinned_20261014",
+        "logical_date": "2026-10-14T00:00:00+00:00",
+        "state": "success",
+        "end_date": "2026-12-11T06:24:19.827654+00:00"
+      }
+    },
+    "second": {
+      "ingest_raw": {
+        "dag_run_id": "lab08_pinned_20261014",
+        "logical_date": "2026-10-14T00:00:00+00:00",
+        "state": "success",
+        "end_date": "2026-12-11T06:24:31.433919+00:00"
+      },
+      "build_nyc311_dbt": {
+        "dag_run_id": "lab08_pinned_20261014",
+        "logical_date": "2026-10-14T00:00:00+00:00",
+        "state": "success",
+        "end_date": "2026-12-11T06:24:46.278029+00:00"
+      }
+    }
+  },
+  "raw_rows": 61331,
+  "staging_rows": 61304,
+  "quarantine_rows": 27,
+  "passed_dbt_tests_per_run": 5,
+  "row_differences_against_previous_calculation": {
+    "service_requests": 0,
+    "overall_metrics": 0,
+    "agency_metrics": 0,
+    "agency_complaint_metrics": 0,
+    "resolution_distribution": 0
+  },
+  "same_hashes_after_repeat": true,
+  "sha256": {
+    "raw/nyc311_manhattan/ingested_on=2026-10-14/nyc311_manhattan_2025-01.csv": "645bfe253cf4705f35d9381cc26d456b722c18e0bbc96562b4d7e54f247294d8",
+    "staging/nyc311_manhattan/source_ingested_on=2026-10-14/staging.parquet": "e25cc4a0c7ef2d7a6dea49c4582ed3d5fa73a656017984178a102037b2b6ed5e",
+    "staging/nyc311_manhattan/source_ingested_on=2026-10-14/quarantine.parquet": "d153e03574f1625a60e957fb581cad64d24ae5c981f7e2521232e6c0986f9e55",
+    "mart/nyc311_manhattan/source_ingested_on=2026-10-14/service_requests.parquet": "7a651e5168952ec2124d60c18f55f2d34a1cc18b228fed98d025a0f55aff98a2",
+    "mart/nyc311_manhattan/source_ingested_on=2026-10-14/overall_metrics.parquet": "08eb593cab43bf9260ead5c432c93b8d5638a1d1c56bc8082abb3c5fd3edc724",
+    "mart/nyc311_manhattan/source_ingested_on=2026-10-14/agency_metrics.parquet": "e16541f5dd93bbc739735cb622334857c39cfc352dc2821008e84add89a45c60",
+    "mart/nyc311_manhattan/source_ingested_on=2026-10-14/agency_complaint_metrics.parquet": "8ed4fdd79d73fef85581ed7165ebce377227c5777241ca83659b9ee6553e7c29",
+    "mart/nyc311_manhattan/source_ingested_on=2026-10-14/resolution_distribution.parquet": "94d4d1d274de4b3f703168be40f0ee5a9707f86c7d9d8815378ed45ef443a180"
+  }
+}
