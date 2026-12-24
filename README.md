@@ -2,15 +2,40 @@
 
 Сквозной учебный data-проект курса «Информационные технологии анализа данных».
 
+## Запуск стенда
+
+1. При первом запуске скопируйте `.env.example` в `.env`. Если файл уже есть, сохраните его настройки и добавьте недостающий `AIRFLOW_WEBSERVER_SECRET_KEY`. Для чтения логов во время работы задачи scheduler и webserver используют один и тот же ключ
+2. Выполните в корне проекта `docker compose up --build -d`. Для первой сборки нужен интернет
+3. Откройте [Airflow](http://localhost:8080) и войдите с учётными данными из `.env`. В примере логин и пароль совпадают с `airflow`
+4. Включите переключатели `ingest_raw` и `build_nyc311_dbt`. Airflow сам запланирует по одному запуску за `2026-10-14`. Нажимать **Trigger DAG** не нужно
+5. В [графе сборки](http://localhost:8080/dags/build_nyc311_dbt/grid) выберите ячейку задачи `dbt_build` и откройте **Logs**. В журнале видны сборка девяти моделей, пять проверок и итоговая строка `Done.` с числом ошибок
+6. Откройте [SeaweedFS](http://localhost:8888/buckets/). В `raw` находится CSV, в `staging` подготовленные записи и карантин, в `mart` витрина и четыре набора показателей
+
+На чистом стенде оба DAG изначально на паузе. Порядок включения не важен.
+Если первым стартует `build_nyc311_dbt`, задача `wait_for_raw` дождётся успешного
+завершения `ingest_raw` за ту же логическую дату.
+
+Команда `docker compose down` останавливает стенд и сохраняет тома. При следующем
+старте история и результаты останутся. Для повтора откройте существующий запуск
+`ingest_raw`, очистите его задачи через **Clear** и дождитесь успеха.
+Затем так же повторите `build_nyc311_dbt`. Для показа с чистой историей можно
+после остановки поднять отдельный проект командой `docker compose -p itad-demo up --build -d`
+с новым именем проекта.
+
 ## Контур данных
 
 ```text
 Источник → raw в SeaweedFS → staging → mart → анализ и отчёт.
 ```
 
-SeaweedFS хранит файлы. Airflow ожидает и скачивает HTTP-источник. PostgreSQL используется только как база метаданных
-Airflow. DuckDB читает и записывает Parquet-объекты в SeaweedFS, а dbt задаёт SQL-модели. dbt запускается через `uv`, а не
-как отдельный Docker-сервис.
+По умолчанию Airflow проверяет снимок из `data/source/` по `manifest.json` и
+загружает его в SeaweedFS. Для загрузки по HTTP из NYC Open Data задайте
+`ITAD_USE_PINNED_SNAPSHOT=0` в `.env` перед первым запуском чистого стенда.
+Данные API со временем меняются. Загрузчик не заменяет уже сохранённый CSV.
+
+PostgreSQL хранит метаданные Airflow. Задача `dbt_build` запускает dbt внутри
+контейнера Airflow. DuckDB читает CSV и записывает Parquet в SeaweedFS.
+Профиль dbt для задачи создаётся автоматически во временном каталоге.
 
 SeaweedFS работает в одном контейнере в режиме `weed mini`. При запуске entrypoint готовит права тома и
 переключается на пользователя `seaweed`, а `S3_BUCKET=raw,staging,mart` обеспечивает создание недостающих бакетов.
@@ -26,26 +51,24 @@ SeaweedFS работает в одном контейнере в режиме `w
 `S3_ACCESS_KEY` и `S3_SECRET_KEY` из `.env`, а Airflow получает подключение `s3_conn` с адресом
 `http://seaweedfs:8333` внутри сети Compose.
 
-## Команды
+## Дополнительные команды
 
-Команды ниже работают одинаково в PowerShell, macOS и Linux. Для `dbt` предварительно скопируйте
+Только для ручного запуска dbt на хосте скопируйте
 `dbt/profiles.yml.example` в `dbt/profiles.yml`.
 
 ```bash
 uv run ruff check .
 
-docker compose up --build -d
 # После успешного запуска ingest_raw с датой 2026-10-14 (см. ЛР № 8):
 uv run --env-file .env python scripts/read_raw.py --path \
   "s3://raw/nyc311_manhattan/ingested_on=2026-10-14/nyc311_manhattan_2025-01.csv"
 uv run --env-file .env dbt build --project-dir dbt --profiles-dir dbt
-docker compose down
 ```
 
 ## Структура
 
 - `config/` — будущие правила качества.
-- `data/source/` — неизменяемые Git-снимки для ручного fallback.
+- `data/source/` — снимок NYC 311, исходный запрос и контрольная сумма.
 - `airflow/dags/` — DAG'и оркестрации.
 - `src/` — код ingestion, проверки и анализа.
 - `scripts/` — кроссплатформенные точки входа для локальных проверок.
@@ -59,7 +82,7 @@ docker compose down
 
 Project Brief сохранён в `docs/project_brief.md`, резервный снимок в `data/source/`
 
-После запуска инфраструктуры DAG `ingest_raw` запускается через Airflow
+После включения DAG `ingest_raw` Airflow загружает CSV в raw
 
 В команде проверки чтения `<ds>` обозначает логическую дату запуска
 
@@ -99,19 +122,9 @@ DAG `build_nyc311_dbt` ожидает успешного завершения `i
 логической датой и запускает `dbt build`. См. [итоговый отчёт](docs/final_report.md)
 и [команды dbt](dbt/README.md).
 
-Для воспроизведения предыдущих работ на неизменяемом снимке создайте локальный
-`.env` по примеру, добавьте `ITAD_USE_PINNED_SNAPSHOT=1` и поднимите чистый
-стенд с отдельным именем Compose-проекта. Пример команд, если порты свободны:
-
-```bash
-docker compose -p itad-lab08 up --build -d
-docker compose -p itad-lab08 exec airflow-scheduler airflow dags unpause ingest_raw
-docker compose -p itad-lab08 exec airflow-scheduler airflow dags unpause build_nyc311_dbt
-docker compose -p itad-lab08 exec airflow-scheduler airflow dags trigger \
-  --run-id lab08_ingest --exec-date 2026-10-14T00:00:00Z ingest_raw
-docker compose -p itad-lab08 exec airflow-scheduler airflow dags trigger \
-  --run-id lab08_build --exec-date 2026-10-14T00:00:00Z build_nyc311_dbt
-```
+У обоих DAG расписание `@daily`, включён `catchup` и заданы одинаковые границы
+`start_date` и `end_date` на дату снимка. Повторное включение DAG не создаёт
+дополнительных запусков.
 
 После первого успешного прогона пересоберите эталонную витрину и сохраните сверку:
 
@@ -131,8 +144,3 @@ diff -u /tmp/itad08-first.json /tmp/itad08-second.json
 Сверка читает объекты из S3, сравнивает витрину с локальной пересборкой, а
 четыре набора показателей с SQL из ноутбука. Пустой diff означает, что число
 строк и SHA-256 файлов совпали в обоих прогонах.
-
-В режиме закреплённого снимка загрузка сверяет SHA-256 с `manifest.json`,
-не перезаписывает существующий исходник и отклоняет несовпадающий снимок.
-Без настройки `ITAD_USE_PINNED_SNAPSHOT=1` загрузка работает через NYC Open Data;
-ответ API в другой день не обязан совпадать с историческим снимком.

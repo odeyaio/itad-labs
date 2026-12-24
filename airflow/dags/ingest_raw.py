@@ -28,18 +28,20 @@ DATASET_SLUG = "nyc311_manhattan"
 source_parts = urlsplit(SOURCE_URL)
 PROJECT_ROOT = Path(os.environ.get("PROJECT_ROOT", "/opt/airflow/project"))
 PINNED_SOURCE = PROJECT_ROOT / "data/source" / SOURCE_FILENAME
-USE_PINNED_SOURCE = os.environ.get("ITAD_USE_PINNED_SNAPSHOT", "0") == "1"
+USE_PINNED_SOURCE = os.environ.get("ITAD_USE_PINNED_SNAPSHOT", "1") == "1"
 
 
 def snapshot_is_present() -> bool:
     return PINNED_SOURCE.is_file()
 
+
 with DAG(
     dag_id="ingest_raw",
     description="Загрузка обращений NYC 311 в неизменяемый слой raw",
-    start_date=datetime(2026, 10, 1),
-    schedule=None,
-    catchup=False,
+    start_date=datetime(2026, 10, 14),
+    end_date=datetime(2026, 10, 14),
+    schedule="@daily",
+    catchup=True,
     max_active_runs=1,
     default_args={"retries": 0},
     tags=["lab-02", "raw", "nyc311"],
